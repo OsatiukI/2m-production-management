@@ -1,0 +1,65 @@
+
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Neuen Auftrag erstellen</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+
+<header class="main-header">
+    <div class="company-brand">
+        <img src="{{ url_for('static', filename='images/2m-Logo-Katalog_grau.png') }}" alt="2m Logo">
+        <div class="company-info">
+            <h1>Michael Maukner GmbH & Co. KG</h1>
+            <p>Produktionsverwaltung</p>
+        </div>
+    </div>
+</header>
+
+<main class="main-content">
+    <h2>Neuen Auftrag erstellen</h2>
+
+    {% if success_message %}
+        <p class="success-message">{{ success_message }}</p>
+    {% endif %}
+
+    <form method="POST" class="order-form">
+
+        <label for="order_number">Auftragsnummer</label>
+        <input type="text" id="order_number" name="order_number" required>
+
+        <label for="customer">Kunde</label>
+        <input type="text" id="customer" name="customer" required>
+
+        <label for="product_id">Produkt</label>
+        <select id="product_id" name="product_id" required>
+            <option value="">Produkt auswählen</option>
+            {% for product in products %}
+                <option value="{{ product.id }}">
+                    {{ product.name }} – {{ product.packaging }}
+                </option>
+            {% endfor %}
+        </select>
+
+        <label for="quantity">Menge</label>
+        <input type="number" id="quantity" name="quantity" step="0.01" required>
+
+        <label for="deadline">Liefertermin</label>
+        <input type="text" id="deadline" name="deadline" placeholder="z. B. KW 46/26">
+
+        <label for="instructions">Bemerkungen</label>
+        <textarea id="instructions" name="instructions" rows="4"></textarea>
+
+        <button type="submit" class="add-order-btn">
+            Auftrag speichern
+        </button>
+
+    </form>
+</main>
+
+</body>
+</html>
+

@@ -1,0 +1,97 @@
+
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Produktionsverwaltung</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+
+<header class="main-header">
+    <div class="company-brand">
+        <img src="{{ url_for('static', filename='images/2m-Logo-Katalog_grau.png') }}" alt="2m Logo">
+        <div class="company-info">
+            <h1>Michael Maukner GmbH & Co. KG</h1>
+            <p>Produktionsverwaltung</p>
+        </div>
+    </div>
+</header>
+
+<main class="main-content">
+
+    <h2>Auftragsverwaltung</h2>
+
+    <a href="{{ url_for('create_order') }}" class="add-order-btn">
+        + Neuen Auftrag erstellen
+    </a>
+
+    <div class="order-sections">
+
+        <div class="order-card">
+            <h3>Offene Aufträge</h3>
+            <p class="order-count">{{ open_count }}</p>
+        </div>
+
+        <div class="order-card">
+            <h3>In Bearbeitung</h3>
+            <p class="order-count">{{ progress_count }}</p>
+        </div>
+
+        <div class="order-card">
+            <h3>Abgeschlossene Aufträge</h3>
+            <p class="order-count">{{ completed_count }}</p>
+        </div>
+
+    </div>
+
+    <section class="orders-list">
+
+        <h2>Alle Aufträge</h2>
+
+        {% if orders %}
+
+        <div class="table-wrapper">
+            <table class="orders-table">
+                <thead>
+                    <tr>
+                        <th>Auftragsnummer</th>
+                        <th>Kunde</th>
+                        <th>Produkt</th>
+                        <th>Menge</th>
+                        <th>Liefertermin</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    {% for order in orders %}
+                    <tr>
+                        <td>{{ order.order_number }}</td>
+                        <td>{{ order.customer }}</td>
+                        <td>
+                            {{ order.product_name }}<br>
+                            <small>{{ order.packaging }}</small>
+                        </td>
+                        <td>{{ order.quantity }}</td>
+                        <td>{{ order.deadline or "–" }}</td>
+                        <td>{{ order.status }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        {% else %}
+
+        <p>Noch keine Aufträge vorhanden.</p>
+
+        {% endif %}
+
+    </section>
+
+</main>
+
+</body>
+</html>
