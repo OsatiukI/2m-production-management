@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Auftrag {{ order.order_number }}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+
+    <div class="container">
+
+        <h1>Auftrag {{ order.order_number }}</h1>
+
+        <div class="order-details">
+
+            <p>
+                <strong>Auftragsnummer:</strong>
+                {{ order.order_number }}
+            </p>
+
+            <p>
+                <strong>Kunde:</strong>
+                {{ order.customer }}
+            </p>
+
+            <p>
+                <strong>Produkt:</strong>
+                {{ order.product_name }}
+            </p>
+
+            <p>
+                <strong>Verpackung:</strong>
+                {{ order.packaging }}
+            </p>
+
+            <p>
+                <strong>Bestellte Menge:</strong>
+                {{ order.quantity }}
+            </p>
+
+            <p>
+                <strong>Liefertermin:</strong>
+                {{ order.deadline or "Nicht angegeben" }}
+            </p>
+
+            <p>
+                <strong>Status:</strong>
+                {{ order.status }}
+            </p>
+
+            <p>
+                <strong>Anweisungen:</strong>
+                {{ order.instructions or "Keine Anweisungen" }}
+            </p>
+
+            <p>
+                <strong>Erstellt am:</strong>
+                {{ order.created_at }}
+            </p>
+
+        </div>
+
+        <hr>
+
+        <h2>Chargennummer hinzufügen</h2>
+
+        <form method="POST"
+              action="{{ url_for('add_batch', order_id=order.id) }}">
+
+            <label for="batch_number">Chargennummer</label>
+
+            <input
+                type="text"
+                id="batch_number"
+                name="batch_number"
+                placeholder="Chargennummer eingeben"
+                required
+            >
+
+            <label for="produced_quantity">
+                Produzierte Menge (optional)
+            </label>
+
+            <input
+                type="text"
+                id="produced_quantity"
+                name="produced_quantity"
+                placeholder="z. B. 250 Säcke"
+            >
+
+            <button type="submit">
+                Chargennummer speichern
+            </button>
+
+        </form>
+
+        <hr>
+
+        <h2>Erfasste Chargennummern</h2>
+
+        {% if batches %}
+
+            {% for batch in batches %}
+
+                <div class="batch-item">
+
+                    <p>
+                        <strong>Chargennummer:</strong>
+                        {{ batch.batch_number }}
+                    </p>
+
+                    <p>
+                        <strong>Produzierte Menge:</strong>
+
+                        {% if batch.produced_quantity %}
+                            {{ batch.produced_quantity }}
+                        {% else %}
+                            Noch nicht eingetragen
+                        {% endif %}
+                    </p>
+
+                </div>
+
+            {% endfor %}
+
+        {% else %}
+
+            <p>Noch keine Chargennummern erfasst.</p>
+
+        {% endif %}
+
+        <hr>
+
+        <a href="{{ url_for('home') }}">
+            Zurück zur Auftragsübersicht
+        </a>
+
+    </div>
+
+</body>
+</html>

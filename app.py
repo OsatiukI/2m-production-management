@@ -16,6 +16,7 @@ def get_db_connection():
 def init_db():
     conn = get_db_connection()
 
+    # Таблица продуктов
     conn.execute("""
         CREATE TABLE IF NOT EXISTS products (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -24,6 +25,7 @@ def init_db():
         )
     """)
 
+    # Добавляем стандартные продукты, если таблица пустая
     cursor = conn.execute("SELECT COUNT(*) FROM products")
 
     if cursor.fetchone()[0] == 0:
@@ -37,6 +39,7 @@ def init_db():
             ]
         )
 
+    # Таблица заказов
     conn.execute("""
         CREATE TABLE IF NOT EXISTS orders (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -49,6 +52,17 @@ def init_db():
             status TEXT DEFAULT 'Offen',
             created_at TEXT DEFAULT CURRENT_TIMESTAMP,
             FOREIGN KEY (product_id) REFERENCES products(id)
+        )
+    """)
+
+    # Таблица партий (Chargennummer)
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS order_batches (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            order_id INTEGER NOT NULL,
+            batch_number TEXT NOT NULL,
+            produced_quantity TEXT,
+            FOREIGN KEY (order_id) REFERENCES orders(id)
         )
     """)
 
@@ -93,6 +107,39 @@ def home():
     )
 
 
+@app.route("/order/<int:order_id>")
+def order_details(order_id):
+    conn = get_db_connection()
+
+    order = conn.execute("""
+        SELECT
+            orders.*,
+            products.name AS product_name,
+            products.packaging AS packaging
+        FROM orders
+        JOIN products ON orders.product_id = products.id
+        WHERE orders.id = ?
+    """, (order_id,)).fetchone()
+
+    batches = conn.execute("""
+            SELECT *
+            FROM order_batches
+            WHERE order_id = ?
+            ORDER BY id ASC
+        """, (order_id,)).fetchall()
+
+    conn.close()
+
+    if order is None:
+        return "Auftrag nicht gefunden", 404
+
+    return render_template(
+        "order_details.html",
+        order=order,
+        batches=batches
+    )
+
+
 @app.route("/create-order", methods=["GET", "POST"])
 def create_order():
     conn = get_db_connection()
@@ -132,6 +179,34 @@ def create_order():
         "create_order.html",
         products=products
     )
+
+@app.route("/order/<int:order_id>/add-batch", methods=["POST"])
+def add_batch(order_id):
+    batch_number = request.form["batch_number"].strip()
+    produced_quantity = request.form.get("produced_quantity", "").strip()
+
+    if not batch_number:
+        return redirect(url_for("order_details", order_id=order_id))
+
+    conn = get_db_connection()
+
+    conn.execute("""
+        INSERT INTO order_batches (
+            order_id,
+            batch_number,
+            produced_quantity
+        )
+        VALUES (?, ?, ?)
+    """, (
+        order_id,
+        batch_number,
+        produced_quantity or None
+    ))
+
+    conn.commit()
+    conn.close()
+
+    return redirect(url_for("order_details", order_id=order_id))
 
 
 if __name__ == "__main__":
