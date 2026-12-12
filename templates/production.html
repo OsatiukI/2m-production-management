@@ -1,0 +1,126 @@
+
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Produktion</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+
+<div class="page-wrapper">
+
+    <header class="top-header">
+        <div class="brand">
+            <img src="{{ url_for('static', filename='images/2m-Logo-Katalog_grau.png') }}" alt="2m Logo">
+        </div>
+    </header>
+
+    <main class="main-content">
+
+        <div class="page-heading">
+            <div class="section-label">PRODUKTION</div>
+            <h1>Produktionsübersicht</h1>
+        </div>
+
+        {% if selected_employee %}
+
+            <section class="content-card">
+                <h2>Angemeldeter Mitarbeiter</h2>
+
+                <p>
+                    Sie arbeiten als:
+                    <strong>{{ selected_employee.name }}</strong>
+                </p>
+
+                <form method="POST" action="{{ url_for('production_change_employee') }}">
+                    <button type="submit" class="back-button">
+                        Mitarbeiter wechseln
+                    </button>
+                </form>
+            </section>
+
+            <section class="content-card">
+                <h2>Verfügbare Aufträge</h2>
+
+                {% if orders %}
+                    <div class="data-table-wrapper">
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th>Auftragsnummer</th>
+                                    <th>Kunde</th>
+                                    <th>Produkt</th>
+                                    <th>Menge</th>
+                                    <th>Liefertermin</th>
+                                    <th>Status</th>
+                                </tr>
+                            </thead>
+
+                            <tbody>
+                                {% for order in orders %}
+                                    <tr>
+                                        <td>
+                                            <a href="{{ url_for('order_details', order_id=order.id) }}">
+                                                {{ order.order_number }}
+                                            </a>
+                                        </td>
+                                        <td>{{ order.customer }}</td>
+                                        <td>
+                                            {{ order.product_name }}<br>
+                                            {{ order.packaging }}
+                                        </td>
+                                        <td>{{ order.quantity }}</td>
+                                        <td>{{ order.deadline or "–" }}</td>
+                                        <td>
+                                            {% if order.assigned_employee %}
+                                                Belegt: {{ order.assigned_employee }}
+                                            {% else %}
+                                                Frei
+                                            {% endif %}
+                                        </td>
+                                    </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                {% else %}
+                    <div class="empty-state">
+                        Zurzeit sind keine offenen Aufträge vorhanden.
+                    </div>
+                {% endif %}
+            </section>
+
+        {% else %}
+
+            <section class="content-card">
+                <h2>Mitarbeiter auswählen</h2>
+                <p>Bitte wählen Sie Ihren Namen aus.</p>
+
+                <div class="employee-selection">
+                    {% for employee in employees %}
+                        <form method="POST"
+                              action="{{ url_for('select_employee', employee_id=employee.id) }}">
+                            <button type="submit" class="primary-button">
+                                {{ employee.name }}
+                            </button>
+                        </form>
+                    {% else %}
+                        <div class="empty-state">
+                            Keine aktiven Mitarbeiter vorhanden.
+                        </div>
+                    {% endfor %}
+                </div>
+            </section>
+
+        {% endif %}
+
+    </main>
+
+</div>
+
+</body>
+</html>
+
+

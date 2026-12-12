@@ -1,0 +1,98 @@
+
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mitarbeiterverwaltung</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+
+<div class="page-wrapper">
+
+    <header class="top-header">
+        <div class="brand">
+            <img src="{{ url_for('static', filename='images/2m-Logo-Katalog_grau.png') }}" alt="2m Logo">
+        </div>
+    </header>
+
+    <main class="main-content">
+
+        <div class="page-heading">
+            <div class="section-label">VERWALTUNG</div>
+            <h1>Mitarbeiterverwaltung</h1>
+            <p>Aktive Mitarbeiter verwalten</p>
+        </div>
+
+        <section class="content-card">
+            <h2>Mitarbeiter hinzufügen</h2>
+
+            <form action="{{ url_for('add_employee') }}" method="POST" class="batch-form">
+                <div class="form-group">
+                    <label for="name">Name des Mitarbeiters</label>
+                    <input type="text" id="name" name="name"
+                           placeholder="Vor- und Nachname" required>
+                </div>
+
+                <button type="submit" class="primary-button">
+                    Mitarbeiter hinzufügen
+                </button>
+            </form>
+        </section>
+
+        <section class="content-card">
+            <h2>Aktive Mitarbeiter</h2>
+
+            {% if employees %}
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Name</th>
+                            <th>Aktionen</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for employee in employees %}
+                        <tr>
+                            <td>
+                                <form action="{{ url_for('edit_employee', employee_id=employee.id) }}"
+                                      method="POST">
+                                    <input type="text" name="name"
+                                           value="{{ employee.name }}" required>
+                                    <button type="submit" class="primary-button">
+                                        Speichern
+                                    </button>
+                                </form>
+                            </td>
+                            <td>
+                                <form action="{{ url_for('deactivate_employee', employee_id=employee.id) }}"
+                                      method="POST"
+                                      onsubmit="return confirm('Mitarbeiter deaktivieren?');">
+                                    <button type="submit" class="delete-button">
+                                        Deaktivieren
+                                    </button>
+                                </form>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            {% else %}
+                <div class="empty-state">
+                    Noch keine aktiven Mitarbeiter vorhanden.
+                </div>
+            {% endif %}
+        </section>
+
+        <div class="back-button-wrapper">
+            <a href="{{ url_for('home') }}" class="back-button">
+                ← Zurück zur Auftragsübersicht
+            </a>
+        </div>
+
+    </main>
+</div>
+
+</body>
+</html>

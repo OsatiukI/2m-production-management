@@ -23,9 +23,15 @@
 
     <h2>Auftragsverwaltung</h2>
 
-    <a href="{{ url_for('create_order') }}" class="add-order-btn">
-        + Neuen Auftrag erstellen
-    </a>
+    <div class="main-actions">
+        <a href="{{ url_for('create_order') }}" class="add-order-btn">
+            + Neuen Auftrag erstellen
+        </a>
+
+        <a href="{{ url_for('employees') }}" class="back-button">
+            Mitarbeiter
+        </a>
+    </div>
 
     <div class="order-sections">
 

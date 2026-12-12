@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="de">
 <head>
@@ -6,137 +7,242 @@
     <title>Auftrag {{ order.order_number }}</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
 </head>
+
 <body>
 
-    <div class="container">
+<div class="page-wrapper">
 
-        <h1>Auftrag {{ order.order_number }}</h1>
+    <header class="top-header">
+        <div class="brand">
+            <img src="{{ url_for('static', filename='images/2m-Logo-Katalog_grau.png') }}"
+                 alt="2m Logo">
 
-        <div class="order-details">
+            <div>
+                <h1>Michael Maukner GmbH & Co. KG</h1>
+                <p>Produktionsmanagement</p>
+            </div>
+        </div>
+    </header>
 
-            <p>
-                <strong>Auftragsnummer:</strong>
-                {{ order.order_number }}
-            </p>
+    <main class="main-content">
 
-            <p>
-                <strong>Kunde:</strong>
-                {{ order.customer }}
-            </p>
+        <div class="page-heading">
+            <div>
+                <p class="section-label">PRODUKTION / AUFTRÄGE</p>
+                <h2>Auftrag {{ order.order_number }}</h2>
+            </div>
 
-            <p>
-                <strong>Produkt:</strong>
-                {{ order.product_name }}
-            </p>
-
-            <p>
-                <strong>Verpackung:</strong>
-                {{ order.packaging }}
-            </p>
-
-            <p>
-                <strong>Bestellte Menge:</strong>
-                {{ order.quantity }}
-            </p>
-
-            <p>
-                <strong>Liefertermin:</strong>
-                {{ order.deadline or "Nicht angegeben" }}
-            </p>
-
-            <p>
-                <strong>Status:</strong>
+            <span class="status-badge status-{{ order.status|lower|replace(' ', '-') }}">
                 {{ order.status }}
-            </p>
-
-            <p>
-                <strong>Anweisungen:</strong>
-                {{ order.instructions or "Keine Anweisungen" }}
-            </p>
-
-            <p>
-                <strong>Erstellt am:</strong>
-                {{ order.created_at }}
-            </p>
-
+            </span>
         </div>
 
-        <hr>
+        <!-- Auftragsinformationen -->
 
-        <h2>Chargennummer hinzufügen</h2>
+        <section class="content-card">
 
-        <form method="POST"
-              action="{{ url_for('add_batch', order_id=order.id) }}">
+            <h3>Auftragsinformationen</h3>
 
-            <label for="batch_number">Chargennummer</label>
+            <div class="details-grid">
 
-            <input
-                type="text"
-                id="batch_number"
-                name="batch_number"
-                placeholder="Chargennummer eingeben"
-                required
-            >
+                <div class="detail-item">
+                    <span>Auftragsnummer</span>
+                    <strong>{{ order.order_number }}</strong>
+                </div>
 
-            <label for="produced_quantity">
-                Produzierte Menge (optional)
-            </label>
+                <div class="detail-item">
+                    <span>Kunde</span>
+                    <strong>{{ order.customer }}</strong>
+                </div>
 
-            <input
-                type="text"
-                id="produced_quantity"
-                name="produced_quantity"
-                placeholder="z. B. 250 Säcke"
-            >
+                <div class="detail-item">
+                    <span>Produkt</span>
+                    <strong>{{ order.product_name }}</strong>
+                </div>
 
-            <button type="submit">
-                Chargennummer speichern
-            </button>
+                <div class="detail-item">
+                    <span>Verpackung</span>
+                    <strong>{{ order.packaging }}</strong>
+                </div>
 
-        </form>
+                <div class="detail-item">
+                    <span>Bestellte Menge</span>
+                    <strong>{{ order.quantity }}</strong>
+                </div>
 
-        <hr>
+                <div class="detail-item">
+                    <span>Liefertermin</span>
+                    <strong>{{ order.deadline or "Nicht angegeben" }}</strong>
+                </div>
 
-        <h2>Erfasste Chargennummern</h2>
+                <div class="detail-item">
+                    <span>Erstellt am</span>
+                    <strong>{{ order.created_at }}</strong>
+                </div>
 
-        {% if batches %}
+            </div>
 
-            {% for batch in batches %}
+            <div class="instructions-box">
+                <span>Anweisungen</span>
+                <p>{{ order.instructions or "Keine Anweisungen" }}</p>
+            </div>
 
-                <div class="batch-item">
+        </section>
 
-                    <p>
-                        <strong>Chargennummer:</strong>
-                        {{ batch.batch_number }}
-                    </p>
+        <!-- Neue Chargennummer hinzufügen -->
 
-                    <p>
-                        <strong>Produzierte Menge:</strong>
+        <section class="content-card">
 
-                        {% if batch.produced_quantity %}
-                            {{ batch.produced_quantity }}
-                        {% else %}
-                            Noch nicht eingetragen
-                        {% endif %}
-                    </p>
+            <div class="section-heading">
+                <div>
+                    <h3>Chargennummer hinzufügen</h3>
+                    <p>Neue Charge für diesen Auftrag erfassen</p>
+                </div>
+            </div>
+
+            <form method="POST"
+                  action="{{ url_for('add_batch', order_id=order.id) }}"
+                  class="batch-form">
+
+                <div class="form-group">
+                    <label for="batch_number">Chargennummer</label>
+                    <input
+                        type="text"
+                        id="batch_number"
+                        name="batch_number"
+                        placeholder="Chargennummer eingeben"
+                        required
+                    >
+                </div>
+
+                <div class="form-group">
+                    <label for="produced_quantity">Produzierte Menge (optional)</label>
+                    <input
+                        type="text"
+                        id="produced_quantity"
+                        name="produced_quantity"
+                        placeholder="z. B. 250 Säcke"
+                    >
+                </div>
+
+                <button type="submit" class="primary-button">
+                    Chargennummer speichern
+                </button>
+
+            </form>
+
+        </section>
+
+        <!-- Erfasste Chargennummern -->
+
+        <section class="content-card">
+
+            <div class="section-heading">
+                <div>
+                    <h3>Erfasste Chargennummern</h3>
+                    <p>Alle Chargen dieses Auftrags</p>
+                </div>
+
+                <span class="count-badge">{{ batches|length }}</span>
+            </div>
+
+            {% if batches %}
+
+                <div class="table-wrapper">
+
+                    <table class="data-table">
+
+                        <thead>
+                            <tr>
+                                <th>Chargennummer</th>
+                                <th>Produzierte Menge</th>
+                                <th>Aktionen</th>
+                            </tr>
+                        </thead>
+
+                        <tbody>
+
+                            {% for batch in batches %}
+
+                                <tr>
+                                    <td>
+                                        <form method="POST"
+                                              action="{{ url_for('edit_batch', batch_id=batch.id) }}"
+                                              class="edit-batch-form">
+
+                                            <input
+                                                type="text"
+                                                name="batch_number"
+                                                value="{{ batch.batch_number }}"
+                                                required
+                                            >
+                                    </td>
+
+                                    <td>
+                                            <input
+                                                type="text"
+                                                name="produced_quantity"
+                                                value="{{ batch.produced_quantity or '' }}"
+                                                placeholder="z. B. 250 Säcke"
+                                            >
+                                    </td>
+
+                                    <td>
+                                            <button type="submit" class="primary-button">
+                                                Bearbeiten
+                                            </button>
+
+                                        </form>
+
+                                        <form method="POST"
+                                              action="{{ url_for('delete_batch', batch_id=batch.id) }}"
+                                              onsubmit="return confirm('Möchten Sie diese Charge wirklich löschen?');">
+
+                                            <button type="submit" class="delete-button">
+                                                Löschen
+                                            </button>
+
+                                        </form>
+                                    </td>
+
+                                </tr>
+
+                            {% endfor %}
+
+                        </tbody>
+
+                    </table>
 
                 </div>
 
-            {% endfor %}
+            {% else %}
 
-        {% else %}
+                <div class="empty-state">
+                    <p>Noch keine Chargennummern erfasst.</p>
+                </div>
 
-            <p>Noch keine Chargennummern erfasst.</p>
+            {% endif %}
 
-        {% endif %}
+        </section>
 
-        <hr>
+        <!-- Zurück zur Übersicht -->
 
-        <a href="{{ url_for('home') }}">
-            Zurück zur Auftragsübersicht
-        </a>
+        <div class="back-button-wrapper">
+            {% if session.get("employee_id") %}
+                <a href="{{ url_for('production') }}" class="back-button">
+                    ← Zurück zur Produktionsübersicht
+                </a>
+            {% else %}
+                <a href="{{ url_for('home') }}" class="back-button">
+                    ← Zurück zur Auftragsübersicht
+                </a>
+            {% endif %}
+        </div>
 
-    </div>
+    </main>
+
+</div>
 
 </body>
 </html>
+

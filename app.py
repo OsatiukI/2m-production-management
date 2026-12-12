@@ -1,8 +1,9 @@
-
-from flask import Flask, render_template, request, redirect, url_for
+from flask import Flask, render_template, request, redirect, url_for, session
 import sqlite3
 
+
 app = Flask(__name__)
+app.secret_key = "2m-production-secret-key"
 
 DATABASE = "database/production.db"
 
@@ -66,6 +67,38 @@ def init_db():
         )
     """)
 
+    # Таблица сотрудников
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS employees (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            name TEXT NOT NULL,
+            is_active INTEGER DEFAULT 1
+        )
+    """)
+
+    # Таблица рабочих сессий
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS work_sessions (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            order_id INTEGER NOT NULL,
+            employee_id INTEGER NOT NULL,
+            employee_name TEXT NOT NULL,
+            started_at TEXT NOT NULL,
+            finished_at TEXT,
+            duration_minutes INTEGER,
+            produced_quantity REAL,
+            FOREIGN KEY (order_id) REFERENCES orders(id),
+            FOREIGN KEY (employee_id) REFERENCES employees(id)
+        )
+    """)
+    # Один активный сотрудник на один заказ
+    conn.execute("""
+        CREATE UNIQUE INDEX IF NOT EXISTS
+        one_active_session_per_order
+        ON work_sessions(order_id)
+        WHERE finished_at IS NULL
+    """)
+
     conn.commit()
     conn.close()
 
@@ -107,8 +140,109 @@ def home():
     )
 
 
+@app.route("/employees")
+def employees():
+    conn = get_db_connection()
+
+    employees = conn.execute("""
+        SELECT *
+        FROM employees
+        WHERE is_active = 1
+        ORDER BY name
+    """).fetchall()
+
+    conn.close()
+
+    return render_template(
+        "employees.html",
+        employees=employees
+    )
+
+@app.route("/production")
+def production():
+    conn = get_db_connection()
+
+    # Проверяем, выбран ли сотрудник
+    selected_employee = None
+
+    if session.get("employee_id"):
+        selected_employee = conn.execute("""
+            SELECT *
+            FROM employees
+            WHERE id = ? AND is_active = 1
+        """, (session["employee_id"],)).fetchone()
+
+        # Если сотрудник больше не активен — сбрасываем выбор
+        if selected_employee is None:
+            session.pop("employee_id", None)
+            session.pop("employee_name", None)
+
+    # Список сотрудников
+    employees = conn.execute("""
+        SELECT *
+        FROM employees
+        WHERE is_active = 1
+        ORDER BY name
+    """).fetchall()
+
+    # Список незавершённых заказов
+    orders = conn.execute("""
+        SELECT
+            orders.*,
+            products.name AS product_name,
+            products.packaging AS packaging,
+            work_sessions.employee_name AS assigned_employee
+        FROM orders
+        JOIN products ON orders.product_id = products.id
+        LEFT JOIN work_sessions
+            ON orders.id = work_sessions.order_id
+            AND work_sessions.finished_at IS NULL
+        WHERE orders.status != 'Abgeschlossen'
+        ORDER BY orders.id DESC
+    """).fetchall()
+
+    conn.close()
+
+    return render_template(
+        "production.html",
+        employees=employees,
+        orders=orders,
+        selected_employee=selected_employee
+    )
+
+
+@app.route("/production/select-employee/<int:employee_id>", methods=["POST"])
+def select_employee(employee_id):
+    conn = get_db_connection()
+
+    employee = conn.execute("""
+        SELECT *
+        FROM employees
+        WHERE id = ? AND is_active = 1
+    """, (employee_id,)).fetchone()
+
+    conn.close()
+
+    if employee is None:
+        return redirect(url_for("production"))
+
+    session["employee_id"] = employee["id"]
+    session["employee_name"] = employee["name"]
+
+    return redirect(url_for("production"))
+
+
+@app.route("/production/change-employee", methods=["POST"])
+def production_change_employee():
+    session.pop("employee_id", None)
+    session.pop("employee_name", None)
+
+    return redirect(url_for("production"))
+
+
 @app.route("/order/<int:order_id>")
 def order_details(order_id):
+
     conn = get_db_connection()
 
     order = conn.execute("""
@@ -207,6 +341,123 @@ def add_batch(order_id):
     conn.close()
 
     return redirect(url_for("order_details", order_id=order_id))
+
+
+
+@app.route("/batch/<int:batch_id>/edit", methods=["POST"])
+def edit_batch(batch_id):
+    batch_number = request.form.get("batch_number", "").strip()
+    produced_quantity = request.form.get("produced_quantity", "").strip()
+
+    if not batch_number:
+        return "Chargennummer darf nicht leer sein", 400
+
+    conn = get_db_connection()
+
+    batch = conn.execute(
+        "SELECT * FROM order_batches WHERE id = ?",
+        (batch_id,)
+    ).fetchone()
+
+    if batch is None:
+        conn.close()
+        return "Charge nicht gefunden", 404
+
+    conn.execute("""
+        UPDATE order_batches
+        SET batch_number = ?, produced_quantity = ?
+        WHERE id = ?
+    """, (
+        batch_number,
+        produced_quantity or None,
+        batch_id
+    ))
+
+    conn.commit()
+    conn.close()
+
+    return redirect(url_for("order_details", order_id=batch["order_id"]))
+
+
+@app.route("/batch/<int:batch_id>/delete", methods=["POST"])
+def delete_batch(batch_id):
+    conn = get_db_connection()
+
+    batch = conn.execute(
+        "SELECT * FROM order_batches WHERE id = ?",
+        (batch_id,)
+    ).fetchone()
+
+    if batch is None:
+        conn.close()
+        return "Charge nicht gefunden", 404
+
+    order_id = batch["order_id"]
+
+    conn.execute(
+        "DELETE FROM order_batches WHERE id = ?",
+        (batch_id,)
+    )
+
+    conn.commit()
+    conn.close()
+
+    return redirect(url_for("order_details", order_id=order_id))
+
+
+@app.route("/employees/add", methods=["POST"])
+def add_employee():
+    name = request.form.get("name", "").strip()
+
+    if not name:
+        return redirect(url_for("employees"))
+
+    conn = get_db_connection()
+
+    conn.execute(
+        "INSERT INTO employees (name) VALUES (?)",
+        (name,)
+    )
+
+    conn.commit()
+    conn.close()
+
+    return redirect(url_for("employees"))
+
+
+@app.route("/employees/<int:employee_id>/edit", methods=["POST"])
+def edit_employee(employee_id):
+    name = request.form.get("name", "").strip()
+
+    if not name:
+        return redirect(url_for("employees"))
+
+    conn = get_db_connection()
+
+    conn.execute(
+        "UPDATE employees SET name = ? WHERE id = ?",
+        (name, employee_id)
+    )
+
+    conn.commit()
+    conn.close()
+
+    return redirect(url_for("employees"))
+
+
+@app.route("/employees/<int:employee_id>/deactivate", methods=["POST"])
+def deactivate_employee(employee_id):
+    conn = get_db_connection()
+
+    conn.execute(
+        "UPDATE employees SET is_active = 0 WHERE id = ?",
+        (employee_id,)
+    )
+
+    conn.commit()
+    conn.close()
+
+    return redirect(url_for("employees"))
 
 
 if __name__ == "__main__":
