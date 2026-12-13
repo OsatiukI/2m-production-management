@@ -56,6 +56,24 @@ def init_db():
         )
     """)
 
+    # Felder für den endgültigen Auftragsabschluss
+    order_columns = [
+        row["name"]
+        for row in conn.execute("PRAGMA table_info(orders)").fetchall()
+    ]
+
+    if "closed_by" not in order_columns:
+        conn.execute("""
+            ALTER TABLE orders
+            ADD COLUMN closed_by TEXT
+        """)
+
+    if "closed_at" not in order_columns:
+        conn.execute("""
+            ALTER TABLE orders
+            ADD COLUMN closed_at TEXT
+        """)
+
     # Таблица партий (Chargennummer)
     conn.execute("""
         CREATE TABLE IF NOT EXISTS order_batches (
@@ -91,6 +109,7 @@ def init_db():
             FOREIGN KEY (employee_id) REFERENCES employees(id)
         )
     """)
+
     # Один активный сотрудник на один заказ
     conn.execute("""
         CREATE UNIQUE INDEX IF NOT EXISTS
@@ -232,6 +251,245 @@ def select_employee(employee_id):
     return redirect(url_for("production"))
 
 
+
+
+@app.route("/order/<int:order_id>/take", methods=["POST"])
+def take_order(order_id):
+    employee_id = session.get("employee_id")
+
+    if not employee_id:
+        return redirect(url_for("production"))
+
+    conn = get_db_connection()
+
+    # Mitarbeiter prüfen
+    employee = conn.execute("""
+        SELECT *
+        FROM employees
+        WHERE id = ? AND is_active = 1
+    """, (employee_id,)).fetchone()
+
+    if employee is None:
+        conn.close()
+        session.pop("employee_id", None)
+        session.pop("employee_name", None)
+        return redirect(url_for("production"))
+
+    # Prüfen, ob der Mitarbeiter bereits einen Auftrag bearbeitet
+    employee_active_session = conn.execute("""
+        SELECT *
+        FROM work_sessions
+        WHERE employee_id = ?
+          AND finished_at IS NULL
+    """, (employee_id,)).fetchone()
+
+    if employee_active_session is not None:
+        conn.close()
+        return redirect(url_for(
+            "order_details",
+            order_id=employee_active_session["order_id"]
+        ))
+
+    # Auftrag prüfen
+    order = conn.execute("""
+        SELECT *
+        FROM orders
+        WHERE id = ?
+    """, (order_id,)).fetchone()
+
+    if order is None or order["status"] == "Abgeschlossen":
+        conn.close()
+        return redirect(url_for("production"))
+
+    # Prüfen, ob der Auftrag bereits übernommen wurde
+    active_session = conn.execute("""
+        SELECT *
+        FROM work_sessions
+        WHERE order_id = ?
+          AND finished_at IS NULL
+    """, (order_id,)).fetchone()
+
+    if active_session is not None:
+        conn.close()
+        return redirect(url_for("production"))
+
+    try:
+        # Neue Arbeitssitzung starten
+        conn.execute("""
+            INSERT INTO work_sessions (
+                order_id,
+                employee_id,
+                employee_name,
+                started_at
+            )
+            VALUES (?, ?, ?, datetime('now', 'localtime'))
+        """, (
+            order_id,
+            employee["id"],
+            employee["name"]
+        ))
+
+        # Auftragsstatus aktualisieren
+        conn.execute("""
+            UPDATE orders
+            SET status = 'In Bearbeitung'
+            WHERE id = ?
+        """, (order_id,))
+
+        conn.commit()
+
+    except sqlite3.IntegrityError:
+        conn.rollback()
+
+    finally:
+        conn.close()
+
+    return redirect(url_for("order_details", order_id=order_id))
+
+
+
+
+@app.route("/order/<int:order_id>/finish-work", methods=["POST"])
+def finish_work(order_id):
+    employee_id = session.get("employee_id")
+
+    if not employee_id:
+        return redirect(url_for("production"))
+
+    # Количество произведённого товара — необязательно
+    quantity_text = request.form.get("produced_quantity", "").strip()
+
+    if quantity_text:
+        try:
+            produced_quantity = float(quantity_text.replace(",", "."))
+            if produced_quantity < 0:
+                return "Количество не может быть отрицательным", 400
+        except ValueError:
+            return "Введите корректное количество", 400
+    else:
+        produced_quantity = None
+
+    conn = get_db_connection()
+
+    active_session = conn.execute("""
+        SELECT *
+        FROM work_sessions
+        WHERE order_id = ?
+          AND employee_id = ?
+          AND finished_at IS NULL
+    """, (order_id, employee_id)).fetchone()
+
+    if active_session is None:
+        conn.close()
+        return redirect(url_for("production"))
+
+    conn.execute("""
+        UPDATE work_sessions
+        SET
+            finished_at = datetime('now', 'localtime'),
+            duration_minutes = MAX(
+                0,
+                CAST(
+                    (julianday(datetime('now', 'localtime'))
+                    - julianday(started_at)) * 1440
+                    AS INTEGER
+                )
+            ),
+            produced_quantity = ?
+        WHERE id = ?
+    """, (produced_quantity, active_session["id"]))
+
+    conn.commit()
+    conn.close()
+
+    return redirect(url_for("production"))
+
+
+@app.route("/order/<int:order_id>/close", methods=["POST"])
+def close_order(order_id):
+    employee_id = session.get("employee_id")
+
+    if not employee_id:
+        return redirect(url_for("production"))
+
+    quantity_text = request.form.get("last_quantity", "").strip()
+
+    if not quantity_text:
+        return "Bitte geben Sie die Menge der letzten Serie ein.", 400
+
+    try:
+        last_quantity = float(quantity_text.replace(",", "."))
+        if last_quantity < 0:
+            return "Die Menge darf nicht negativ sein.", 400
+    except ValueError:
+        return "Bitte geben Sie eine gültige Menge ein.", 400
+
+    conn = get_db_connection()
+
+    employee = conn.execute("""
+        SELECT *
+        FROM employees
+        WHERE id = ? AND is_active = 1
+    """, (employee_id,)).fetchone()
+
+    if employee is None:
+        conn.close()
+        return redirect(url_for("production"))
+
+    order = conn.execute("""
+        SELECT *
+        FROM orders
+        WHERE id = ?
+    """, (order_id,)).fetchone()
+
+    if order is None or order["status"] == "Abgeschlossen":
+        conn.close()
+        return redirect(url_for("production"))
+
+    active_session = conn.execute("""
+        SELECT *
+        FROM work_sessions
+        WHERE order_id = ?
+          AND employee_id = ?
+          AND finished_at IS NULL
+    """, (order_id, employee_id)).fetchone()
+
+    if active_session is None:
+        conn.close()
+        return redirect(url_for("order_details", order_id=order_id))
+
+    conn.execute("""
+        UPDATE work_sessions
+        SET
+            finished_at = datetime('now', 'localtime'),
+            duration_minutes = MAX(
+                0,
+                CAST(
+                    (julianday(datetime('now', 'localtime'))
+                    - julianday(started_at)) * 1440
+                    AS INTEGER
+                )
+            ),
+            produced_quantity = ?
+        WHERE id = ?
+    """, (last_quantity, active_session["id"]))
+
+    conn.execute("""
+        UPDATE orders
+        SET
+            status = 'Abgeschlossen',
+            closed_by = ?,
+            closed_at = datetime('now', 'localtime')
+        WHERE id = ?
+    """, (employee["name"], order_id))
+
+    conn.commit()
+    conn.close()
+
+    return redirect(url_for("order_details", order_id=order_id))
+
+
+
 @app.route("/production/change-employee", methods=["POST"])
 def production_change_employee():
     session.pop("employee_id", None)
@@ -240,9 +498,10 @@ def production_change_employee():
     return redirect(url_for("production"))
 
 
+
+
 @app.route("/order/<int:order_id>")
 def order_details(order_id):
-
     conn = get_db_connection()
 
     order = conn.execute("""
@@ -256,11 +515,40 @@ def order_details(order_id):
     """, (order_id,)).fetchone()
 
     batches = conn.execute("""
-            SELECT *
-            FROM order_batches
-            WHERE order_id = ?
-            ORDER BY id ASC
-        """, (order_id,)).fetchall()
+        SELECT *
+        FROM order_batches
+        WHERE order_id = ?
+        ORDER BY id ASC
+    """, (order_id,)).fetchall()
+
+    active_session = conn.execute("""
+        SELECT *
+        FROM work_sessions
+        WHERE order_id = ? AND finished_at IS NULL
+    """, (order_id,)).fetchone()
+
+    # Produktionsverlauf des Auftrags
+    work_history = conn.execute("""
+        SELECT *
+        FROM work_sessions
+        WHERE order_id = ?
+          AND finished_at IS NOT NULL
+        ORDER BY started_at DESC
+    """, (order_id,)).fetchall()
+
+    # Gesamtarbeitszeit
+    total_work_minutes = conn.execute("""
+        SELECT COALESCE(SUM(duration_minutes), 0)
+        FROM work_sessions
+        WHERE order_id = ?
+    """, (order_id,)).fetchone()[0]
+
+    # Gesamtproduktionsmenge
+    total_produced = conn.execute("""
+        SELECT COALESCE(SUM(produced_quantity), 0)
+        FROM work_sessions
+        WHERE order_id = ?
+    """, (order_id,)).fetchone()[0]
 
     conn.close()
 
@@ -270,8 +558,15 @@ def order_details(order_id):
     return render_template(
         "order_details.html",
         order=order,
-        batches=batches
+        batches=batches,
+        active_session=active_session,
+        work_history=work_history,
+        total_work_minutes=total_work_minutes,
+        total_produced=total_produced,
+        selected_employee_id=session.get("employee_id")
     )
+
+
 
 
 @app.route("/create-order", methods=["GET", "POST"])

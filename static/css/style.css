@@ -697,3 +697,31 @@ a {
         grid-template-columns: 1fr;
     }
 }
+
+/* Scrollbereich für Produktionsverlauf */
+
+.production-history-scroll {
+    max-height: 360px;
+    overflow-y: auto;
+    overflow-x: auto;
+    border-radius: 10px;
+}
+
+.production-history-scroll table {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+}
+
+.production-history-scroll thead th {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background: #f4f6f8;
+}
+
+.production-history-scroll th,
+.production-history-scroll td {
+    white-space: nowrap;
+}
+

@@ -26,6 +26,8 @@
 
     <main class="main-content">
 
+        <!-- Auftragsüberschrift -->
+
         <div class="page-heading">
             <div>
                 <p class="section-label">PRODUKTION / AUFTRÄGE</p>
@@ -36,6 +38,182 @@
                 {{ order.status }}
             </span>
         </div>
+
+        <!-- Produktionsfortschritt - GANZ OBEN -->
+
+        {% set remaining = [order.quantity - total_produced, 0] | max %}
+        {% set progress = (total_produced / order.quantity * 100) if order.quantity > 0 else 0 %}
+        {% set progress = [progress, 100] | min %}
+
+        <section class="content-card">
+
+            <h3>Produktionsfortschritt</h3>
+
+            <div style="margin: 15px 0;">
+                <span>Noch zu produzieren</span>
+
+                <div style="font-size: 36px; font-weight: bold; color: #16a34a;">
+                    {{ remaining }}
+                </div>
+            </div>
+
+            <div class="details-grid">
+
+                <div class="detail-item">
+                    <span>Bestellte Menge</span>
+                    <strong>{{ order.quantity }}</strong>
+                </div>
+
+                <div class="detail-item">
+                    <span>Bereits produziert</span>
+                    <strong>{{ total_produced }}</strong>
+                </div>
+
+            </div>
+
+            <div style="margin-top: 20px;">
+
+                <div style="display: flex; justify-content: space-between; margin-bottom: 8px;">
+                    <strong>Fortschritt</strong>
+                    <strong>{{ "%.1f"|format(progress) }} %</strong>
+                </div>
+
+                <div style="height: 14px; background: #e5e7eb; border-radius: 10px; overflow: hidden;">
+
+                    <div style="
+                        width: {{ progress }}%;
+                        height: 100%;
+                        background: #16a34a;
+                        border-radius: 10px;
+                    "></div>
+
+                </div>
+
+            </div>
+
+        </section>
+
+        <!-- Arbeitsstatus -->
+
+        {% if session.get("employee_id") %}
+
+            <section class="content-card">
+
+                <h3>Arbeitsstatus</h3>
+
+                {% if order.status == "Abgeschlossen" %}
+
+                    <p>Dieser Auftrag ist bereits abgeschlossen.</p>
+
+                    <p>
+                        Abgeschlossen durch:
+                        <strong>{{ order.closed_by or "—" }}</strong>
+                    </p>
+
+                    <p>
+                        Abschlussdatum:
+                        <strong>{{ order.closed_at or "—" }}</strong>
+                    </p>
+
+                {% elif active_session %}
+
+                    {% if active_session.employee_id == selected_employee_id %}
+
+                        <p>Sie bearbeiten diesen Auftrag bereits.</p>
+
+                        <p>
+                            Mitarbeiter:
+                            <strong>{{ active_session.employee_name }}</strong>
+                        </p>
+
+                        <!-- Normales Beenden einer Serie -->
+
+                        <form method="POST"
+                              action="{{ url_for('finish_work', order_id=order.id) }}">
+
+                            <div class="form-group">
+                                <label for="produced_quantity">
+                                    Produzierte Menge (optional)
+                                </label>
+
+                                <input
+                                    type="number"
+                                    id="produced_quantity"
+                                    name="produced_quantity"
+                                    min="0"
+                                    step="0.01"
+                                    placeholder="Menge eingeben"
+                                >
+                            </div>
+
+                            <button type="submit" class="primary-button">
+                                Serie beenden
+                            </button>
+
+                        </form>
+
+                        <hr>
+
+                        <!-- Auftrag endgültig abschließen -->
+
+                        <h3>Auftrag endgültig abschließen</h3>
+
+                        <p>
+                            Geben Sie die produzierte Menge der letzten Serie ein.
+                            Danach wird der Auftrag endgültig abgeschlossen.
+                        </p>
+
+                        <form method="POST"
+                              action="{{ url_for('close_order', order_id=order.id) }}"
+                              onsubmit="return confirm('Möchten Sie diesen Auftrag endgültig abschließen?');">
+
+                            <div class="form-group">
+                                <label for="last_quantity">
+                                    Produzierte Menge der letzten Serie
+                                </label>
+
+                                <input
+                                    type="number"
+                                    id="last_quantity"
+                                    name="last_quantity"
+                                    min="0"
+                                    step="0.01"
+                                    placeholder="Letzte Menge eingeben"
+                                    required
+                                >
+                            </div>
+
+                            <button type="submit" class="primary-button">
+                                Auftrag abschließen
+                            </button>
+
+                        </form>
+
+                    {% else %}
+
+                        <p>Dieser Auftrag wird bereits bearbeitet von:</p>
+                        <h3>{{ active_session.employee_name }}</h3>
+
+                    {% endif %}
+
+                {% else %}
+
+                    <p>Dieser Auftrag ist noch nicht vergeben.</p>
+
+                    <form method="POST"
+                          action="{{ url_for('take_order', order_id=order.id) }}">
+
+                        <button type="submit" class="primary-button">
+                            Auftrag übernehmen
+                        </button>
+
+                    </form>
+
+                {% endif %}
+
+            </section>
+
+        {% endif %}
 
         <!-- Auftragsinformationen -->
 
@@ -89,6 +267,97 @@
 
         </section>
 
+        <!-- Produktionsverlauf -->
+
+        <section class="content-card">
+
+            <div class="section-heading">
+                <div>
+                    <h3>Produktionsverlauf</h3>
+                    <p>Arbeitszeiten und produzierte Mengen</p>
+                </div>
+            </div>
+
+            <!-- Gesamtübersicht -->
+
+            <div class="details-grid">
+
+                <div class="detail-item">
+                    <span>Gesamte Arbeitszeit</span>
+                    <strong>
+                        {{ total_work_minutes // 60 }} Std.
+                        {{ total_work_minutes % 60 }} Min.
+                    </strong>
+                </div>
+
+                <div class="detail-item">
+                    <span>Gesamt produzierte Menge</span>
+                    <strong>{{ total_produced }}</strong>
+                </div>
+
+            </div>
+
+            <!-- Produktionsverlauf Tabelle -->
+
+            {% if work_history %}
+
+                <div class="production-history-scroll">
+
+                    <table class="data-table">
+
+                        <thead>
+                            <tr>
+                                <th>Mitarbeiter</th>
+                                <th>Arbeitsbeginn</th>
+                                <th>Arbeitsende</th>
+                                <th>Arbeitszeit</th>
+                                <th>Produzierte Menge</th>
+                            </tr>
+                        </thead>
+
+                        <tbody>
+
+                            {% for work in work_history %}
+
+                                <tr>
+                                    <td>{{ work.employee_name }}</td>
+
+                                    <td>{{ work.started_at }}</td>
+
+                                    <td>{{ work.finished_at }}</td>
+
+                                    <td>
+                                        {% if work.duration_minutes is not none %}
+                                            {{ work.duration_minutes // 60 }} Std.
+                                            {{ work.duration_minutes % 60 }} Min.
+                                        {% else %}
+                                            —
+                                        {% endif %}
+                                    </td>
+
+                                    <td>
+                                        {{ work.produced_quantity if work.produced_quantity is not none else "—" }}
+                                    </td>
+                                </tr>
+
+                            {% endfor %}
+
+                        </tbody>
+
+                    </table>
+
+                </div>
+
+            {% else %}
+
+                <div class="empty-state">
+                    <p>Noch keine abgeschlossenen Serien vorhanden.</p>
+                </div>
+
+            {% endif %}
+
+        </section>
+
         <!-- Neue Chargennummer hinzufügen -->
 
         <section class="content-card">
@@ -106,6 +375,7 @@
 
                 <div class="form-group">
                     <label for="batch_number">Chargennummer</label>
+
                     <input
                         type="text"
                         id="batch_number"
@@ -116,10 +386,13 @@
                 </div>
 
                 <div class="form-group">
-                    <label for="produced_quantity">Produzierte Menge (optional)</label>
+                    <label for="batch_produced_quantity">
+                        Produzierte Menge (optional)
+                    </label>
+
                     <input
                         type="text"
-                        id="produced_quantity"
+                        id="batch_produced_quantity"
                         name="produced_quantity"
                         placeholder="z. B. 250 Säcke"
                     >
@@ -179,18 +452,18 @@
                                     </td>
 
                                     <td>
-                                            <input
-                                                type="text"
-                                                name="produced_quantity"
-                                                value="{{ batch.produced_quantity or '' }}"
-                                                placeholder="z. B. 250 Säcke"
-                                            >
+                                        <input
+                                            type="text"
+                                            name="produced_quantity"
+                                            value="{{ batch.produced_quantity or '' }}"
+                                            placeholder="z. B. 250 Säcke"
+                                        >
                                     </td>
 
                                     <td>
-                                            <button type="submit" class="primary-button">
-                                                Bearbeiten
-                                            </button>
+                                        <button type="submit" class="primary-button">
+                                            Bearbeiten
+                                        </button>
 
                                         </form>
 
@@ -204,7 +477,6 @@
 
                                         </form>
                                     </td>
-
                                 </tr>
 
                             {% endfor %}
@@ -228,15 +500,21 @@
         <!-- Zurück zur Übersicht -->
 
         <div class="back-button-wrapper">
+
             {% if session.get("employee_id") %}
+
                 <a href="{{ url_for('production') }}" class="back-button">
                     ← Zurück zur Produktionsübersicht
                 </a>
+
             {% else %}
+
                 <a href="{{ url_for('home') }}" class="back-button">
                     ← Zurück zur Auftragsübersicht
                 </a>
+
             {% endif %}
+
         </div>
 
     </main>
@@ -245,4 +523,3 @@
 
 </body>
 </html>
-
